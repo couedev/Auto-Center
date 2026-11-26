@@ -155,6 +155,44 @@
 .inputWithPrefix input { padding-left: 0; }
 .inputWithSuffix input { padding-right: 0; }
 .inputWithPrefix input:focus, .inputWithSuffix input:focus { box-shadow: none; }
+.modeToggles { display: grid; gap: 8px; }
+.form > .modeToggle { min-height: 58px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid rgba(220, 228, 215, .19); border-radius: 11px; background: rgba(4, 6, 4, .43); cursor: pointer; }
+.modeToggle > span:first-child { display: grid; gap: 4px; }
+.modeToggle strong { color: #e7ebe2; font-size: 12px; }
+.modeToggle small { color: #92998e; font-size: 10px; line-height: 1.4; }
+.switchControl { position: relative; width: 39px; height: 22px; flex: 0 0 auto; }
+.switchControl input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switchControl i { position: absolute; inset: 0; border: 1px solid #555c4e; border-radius: 20px; background: #252922; transition: background .15s ease, border-color .15s ease; }
+.switchControl i::after { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; content: ""; background: #dce2d6; transition: transform .15s ease; }
+.switchControl input:checked + i { border-color: #9fe600; background: #638d00; }
+.switchControl input:checked + i::after { transform: translateX(17px); background: #fff; }
+.switchControl input:focus-visible + i { outline: 2px solid #d2ff69; outline-offset: 3px; }
+.switchControl input:disabled { cursor: not-allowed; }
+.switchControl input:disabled + i { opacity: .5; }
+.formHint { margin: -6px 0 0; color: #aab29f; font-size: 10px; line-height: 1.45; }
+.optionsEditor { display: grid; gap: 10px; }
+.optionsHeader { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.optionsHeader > div { min-width: 0; display: grid; gap: 4px; }
+.optionsHeader strong { color: #edf1e8; font-size: 12px; }
+.optionsHeader small { color: #939b8d; font-size: 10px; line-height: 1.4; }
+.optionsHeader button { min-height: 34px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid rgba(168, 237, 0, .45); border-radius: 9px; color: #d5fa8b; background: rgba(77, 111, 0, .14); font-size: 10px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.optionsHeader button:disabled { opacity: .5; cursor: default; }
+.optionsHeader button svg { width: 14px; height: 14px; }
+.optionCard { padding: 12px; display: grid; gap: 10px; border: 1px solid rgba(220, 228, 215, .17); border-radius: 12px; background: rgba(4, 6, 4, .46); }
+.optionCard.optionInactive { opacity: .67; }
+.optionCard > header { display: flex; align-items: center; gap: 9px; }
+.optionCard > header > strong { margin-right: auto; color: #e9ede4; font-size: 11px; }
+.optionActive { display: inline-flex; align-items: center; gap: 5px; color: #b8c1b0; font-size: 10px; cursor: pointer; }
+.optionActive input, .optionQuoteToggle input { width: 14px; height: 14px; accent-color: #a8ed00; }
+.optionCard > header > button { width: 29px; height: 29px; display: grid; place-items: center; border: 1px solid rgba(230, 136, 136, .25); border-radius: 8px; color: #e6a7a7; background: rgba(111, 26, 26, .14); cursor: pointer; }
+.optionCard > header > button:disabled { opacity: .4; cursor: default; }
+.optionCard > header > button svg { width: 15px; height: 15px; }
+.optionCard > label { min-width: 0; display: grid; gap: 6px; }
+.optionCard > label > input:not([type="checkbox"]) { width: 100%; height: 39px; padding: 0 10px; border: 1px solid rgba(220, 228, 215, .22); border-radius: 9px; outline: 0; color: #f2f4ef; background: rgba(4, 6, 4, .75); font: inherit; font-size: 12px; }
+.optionCard > label > input:focus { border-color: #a8ed00; box-shadow: 0 0 0 2px rgba(169, 237, 0, .1); }
+.optionCard .optionQuoteToggle { display: inline-flex; align-items: center; gap: 7px; color: #d7ddd2; font-size: 11px; cursor: pointer; }
+.optionCard .optionQuoteToggle input { width: 15px; height: 15px; margin: 0; }
+.optionCard .formRow > label:only-child { grid-column: 1 / -1; }
 .formActions { margin-top: 5px; display: flex; justify-content: flex-end; gap: 9px; }
 .formActions button { min-height: 42px; padding: 0 14px; border-radius: 11px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .formActions button:disabled { cursor: wait; opacity: .65; }

@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
       const { data, error } = await privilegedSupabase
         .from("pedidos")
-        .select("id,status,valor_total,token_vinculacao_hash,pedido_itens(nome_item),agendamentos(data_inicio,veiculo,placa,status)")
+        .select("id,status,valor_total,valor_a_combinar,token_vinculacao_hash,pedido_itens(nome_item,nome_servico_pai),agendamentos(data_inicio,veiculo,placa,status)")
         .eq("id", id)
         .eq("token_vinculacao_hash", tokenHash)
         .is("cliente_id", null)
@@ -74,8 +74,9 @@ export async function POST(request: Request) {
       const item = data as unknown as {
         id: string;
         status: string;
-        valor_total: number | string;
-        pedido_itens?: { nome_item?: string }[];
+        valor_total: number | string | null;
+        valor_a_combinar: boolean;
+        pedido_itens?: { nome_item?: string; nome_servico_pai?: string | null }[];
         agendamentos?: { data_inicio?: string; veiculo?: string; placa?: string | null; status?: string }[]
           | { data_inicio?: string; veiculo?: string; placa?: string | null; status?: string }
           | null;
@@ -91,12 +92,15 @@ export async function POST(request: Request) {
           : item.status === "confirmado" ? "confirmado" : "pendente";
       return { queryFailed: false, appointment: {
         id: item.id,
-        serviceName: item.pedido_itens?.[0]?.nome_item ?? "Serviço agendado",
+        serviceName: item.pedido_itens?.[0]?.nome_servico_pai
+          ? `${item.pedido_itens[0].nome_servico_pai} — ${item.pedido_itens[0].nome_item ?? "Opção"}`
+          : item.pedido_itens?.[0]?.nome_item ?? "Serviço agendado",
         date: dateTime.date,
         time: dateTime.time,
         vehicle: appointment.veiculo ?? "",
         plate: appointment.placa ?? "",
-        amount: Number(item.valor_total || 0),
+        amount: item.valor_total === null ? null : Number(item.valor_total),
+        priceToBeAgreed: item.valor_a_combinar,
         status,
       } };
     }));

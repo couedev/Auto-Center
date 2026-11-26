@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import MobileTabBar from "../mobile-tab-bar";
-import { formatPrice, mapCatalogService } from "../services";
+import { formatPrice, mapCatalogService, resolveBookingService } from "../services";
 import type { Service } from "../services";
 import skeleton from "../skeleton.module.css";
 import TurnstileWidget from "../turnstile-widget";
@@ -124,6 +124,9 @@ export default function BookingPage() {
   const [slotsLoading, setSlotsLoading] = useState(true);
   const [slotsError, setSlotsError] = useState("");
   const [form, setForm] = useState<BookingForm>(emptyForm);
+  const customerFieldsRef = useRef<HTMLDivElement>(null);
+  const [hasSavedProfile, setHasSavedProfile] = useState(false);
+  const [customerDataExpanded, setCustomerDataExpanded] = useState(true);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [honeypot, setHoneypot] = useState("");
@@ -152,11 +155,14 @@ export default function BookingPage() {
         setNow(current);
         setSelectedDate(current.date);
         setVisibleWeekStart(startOfWeek(current.date));
-        setService(availableServices.find((item) => item.id === storedServiceId) ?? availableServices[0] ?? null);
+        const firstDirectService = availableServices.find((item) => item.pricingMode !== "opcoes") ?? null;
+        setService(resolveBookingService(availableServices, storedServiceId) ?? firstDirectService);
 
         try {
           const storedProfile: unknown = JSON.parse(window.localStorage.getItem("auto-ct-profile") ?? "null");
           if (isStoredProfile(storedProfile)) {
+            const profileExists = [storedProfile.name, storedProfile.phone, storedProfile.email]
+              .some((value) => typeof value === "string" && value.trim().length > 0);
             setForm({
               name: typeof storedProfile.name === "string" ? storedProfile.name : "",
               phone: typeof storedProfile.phone === "string" ? storedProfile.phone : "",
@@ -164,6 +170,10 @@ export default function BookingPage() {
               vehicle: "",
               plate: "",
             });
+            if (profileExists) {
+              setHasSavedProfile(true);
+              setCustomerDataExpanded(false);
+            }
           }
         } catch {}
       } catch (cause) {
@@ -321,7 +331,7 @@ export default function BookingPage() {
         <div className={styles.content}>
           {!service ? (
             <div className={styles.emptyState} role="alert">
-              <p>{catalogError || "Não há serviços ativos para agendamento."}</p>
+              <p>{catalogError || "Escolha um serviço e, quando houver opções, selecione uma delas no aplicativo para continuar."}</p>
               <Link href="/aplicativo">Voltar aos serviços</Link>
             </div>
           ) : (
@@ -329,7 +339,8 @@ export default function BookingPage() {
               <section className={styles.serviceCard} aria-label="Serviço escolhido">
                 <div className={`${styles.serviceThumb} ${styles[service.tone]}`} aria-hidden="true"><service.Icon strokeWidth={1.6} /></div>
                 <div className={styles.serviceInfo}>
-                  <h2>{service.name}</h2>
+                  <h2>{service.parentName ?? service.name}</h2>
+                  {service.parentName && <p>Opção selecionada: {service.name}</p>}
                   {service.description && <p>{service.description}</p>}
                   <strong>{formatPrice(service.price)}</strong>
                 </div>
@@ -382,11 +393,50 @@ export default function BookingPage() {
 
               <form className={styles.bookingForm} onSubmit={confirmBooking}>
                 <div className={styles.stepHeading}><span className={styles.stepNumber}>3</span><h2>Seus dados e veículo</h2></div>
-                <label>Nome completo<input autoComplete="name" maxLength={120} required value={form.name} onChange={(event) => updateForm("name", event.target.value)} /></label>
-                <label>Telefone com DDD<input type="tel" autoComplete="tel" inputMode="tel" maxLength={20} required value={form.phone} onChange={(event) => updateForm("phone", event.target.value)} placeholder="(00) 00000-0000" /></label>
-                <label>E-mail <span>(opcional)</span><input type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="voce@email.com" /></label>
-                <label>Veículo<input autoComplete="off" maxLength={100} required value={form.vehicle} onChange={(event) => updateForm("vehicle", event.target.value)} placeholder="Ex.: Volvo FH 540" /></label>
-                <label>Placa <span>(opcional)</span><input autoComplete="off" maxLength={10} value={form.plate} onChange={(event) => updateForm("plate", event.target.value.toUpperCase())} placeholder="ABC1D23" /></label>
+                <section className={styles.customerData} aria-labelledby="customer-data-title">
+                  {hasSavedProfile ? (
+                    <button
+                      className={styles.customerDataToggle}
+                      type="button"
+                      aria-expanded={customerDataExpanded}
+                      aria-controls="customer-data-fields"
+                      onClick={() => {
+                        if (customerDataExpanded) {
+                          const invalidField = customerFieldsRef.current?.querySelector<HTMLInputElement>("input:invalid");
+                          if (invalidField) {
+                            invalidField.reportValidity();
+                            return;
+                          }
+                        }
+                        setCustomerDataExpanded((expanded) => !expanded);
+                      }}
+                    >
+                      <span className={styles.customerDataText}>
+                        <span className={styles.customerDataTitle} id="customer-data-title">Dados do cliente</span>
+                        {!customerDataExpanded && (
+                          <span className={styles.customerDataSummary}>
+                            {form.name}{form.phone ? ` · ${form.phone}` : ""}
+                          </span>
+                        )}
+                      </span>
+                      <span className={styles.customerDataAction}>
+                        {customerDataExpanded ? "Recolher" : "Editar"}
+                        <ChevronDown className={customerDataExpanded ? styles.customerDataChevronOpen : ""} aria-hidden="true" />
+                      </span>
+                    </button>
+                  ) : (
+                    <div className={styles.customerDataHeading} id="customer-data-title">Dados do cliente</div>
+                  )}
+                  <div className={styles.customerFields} id="customer-data-fields" ref={customerFieldsRef} hidden={!customerDataExpanded}>
+                    <label>Nome completo<input autoComplete="name" maxLength={120} required value={form.name} onChange={(event) => updateForm("name", event.target.value)} /></label>
+                    <label>Telefone com DDD<input type="tel" autoComplete="tel" inputMode="tel" maxLength={20} required value={form.phone} onChange={(event) => updateForm("phone", event.target.value)} placeholder="(00) 00000-0000" /></label>
+                    <label>E-mail <span>(opcional)</span><input type="email" autoComplete="email" maxLength={254} value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="voce@email.com" /></label>
+                  </div>
+                </section>
+                <div className={styles.vehicleFields}>
+                  <label>Veículo<input autoComplete="off" maxLength={100} required value={form.vehicle} onChange={(event) => updateForm("vehicle", event.target.value)} placeholder="Ex.: Volvo FH 540" /></label>
+                  <label>Placa <span>(opcional)</span><input autoComplete="off" maxLength={10} value={form.plate} onChange={(event) => updateForm("plate", event.target.value.toUpperCase())} placeholder="ABC1D23" /></label>
+                </div>
 
                 <div className={styles.honeypot} aria-hidden="true"><label>Deixe este campo vazio<input tabIndex={-1} autoComplete="off" value={honeypot} onChange={(event) => setHoneypot(event.target.value)} /></label></div>
                 {siteKey && <div className={styles.turnstileArea}>

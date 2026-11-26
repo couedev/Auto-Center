@@ -42,22 +42,34 @@ create table public.configuracoes (
 
 insert into public.configuracoes (id) values (1);
 
--- 3) Produtos e servicos na mesma tabela.
+-- 3) Produtos e servicos na mesma tabela. Subservicos sao servicos filhos
+--    ligados ao servico principal por servico_pai_id.
 create table public.catalogo (
   id uuid primary key default gen_random_uuid(),
   nome text not null check (char_length(btrim(nome)) between 2 and 120),
   tipo text not null check (tipo in ('produto', 'servico')),
   descricao text,
   imagem_url text,
-  preco numeric(12,2) not null check (preco >= 0),
+  servico_pai_id uuid references public.catalogo(id) on delete cascade,
+  ordem integer not null default 0,
+  modelo_precificacao text not null default 'fixo'
+    check (modelo_precificacao in ('fixo', 'a_combinar', 'opcoes')),
+  preco numeric(12,2) check (preco >= 0),
   estoque integer not null default 0 check (estoque >= 0),
   duracao_minutos integer,
   ativo boolean not null default true,
   criado_em timestamptz not null default now(),
   constraint catalogo_tipo_campos check (
-    (tipo = 'produto' and duracao_minutos is null)
-    or (tipo = 'servico' and duracao_minutos between 15 and 480)
-  )
+    (tipo = 'produto' and servico_pai_id is null and modelo_precificacao = 'fixo'
+      and preco is not null and duracao_minutos is null)
+    or (tipo = 'servico' and (
+      (modelo_precificacao = 'fixo' and preco is not null and duracao_minutos between 15 and 480)
+      or (modelo_precificacao = 'a_combinar' and preco is null and duracao_minutos between 15 and 480)
+      or (modelo_precificacao = 'opcoes' and servico_pai_id is null and preco is null and duracao_minutos is null)
+    ))
+  ),
+  constraint catalogo_ordem_nao_negativa check (ordem >= 0),
+  constraint catalogo_nao_pode_ser_proprio_pai check (servico_pai_id is null or servico_pai_id <> id)
 );
 
 -- 4) Pedido pode existir sem cliente_id: guest checkout.
@@ -67,7 +79,8 @@ create table public.pedidos (
   nome_contato text not null,
   telefone_contato text not null,
   email_contato text,
-  valor_total numeric(12,2) not null check (valor_total >= 0),
+  valor_total numeric(12,2) check (valor_total >= 0),
+  valor_a_combinar boolean not null default false,
   status text not null default 'pendente' check (status in ('pendente','confirmado','cancelado')),
   status_pagamento text not null default 'pendente' check (status_pagamento in ('pendente','pago','estornado')),
   canal_checkout text not null default 'app' check (canal_checkout in ('app','whatsapp')),
@@ -75,7 +88,14 @@ create table public.pedidos (
   -- Token secreto so sera entregue uma vez ao visitante.
   token_vinculacao_hash text,
   token_expira_em timestamptz,
-  criado_em timestamptz not null default now()
+  criado_em timestamptz not null default now(),
+  constraint pedidos_valor_conhecido check (
+    (valor_a_combinar and valor_total is null)
+    or (not valor_a_combinar and valor_total is not null)
+  ),
+  constraint pedidos_valor_indefinido_nao_pago check (
+    status_pagamento <> 'pago' or not valor_a_combinar
+  )
 );
 
 -- 5) Copia nome e preco na venda, mesmo se catalogo for editado depois.
@@ -84,8 +104,14 @@ create table public.pedido_itens (
   pedido_id uuid not null references public.pedidos(id) on delete cascade,
   item_id uuid not null references public.catalogo(id) on delete restrict,
   nome_item text not null,
+  nome_servico_pai text,
   quantidade integer not null check (quantidade between 1 and 100),
-  preco_unitario numeric(12,2) not null check (preco_unitario >= 0)
+  preco_unitario numeric(12,2) check (preco_unitario >= 0),
+  preco_a_combinar boolean not null default false,
+  constraint pedido_itens_preco_conhecido check (
+    (preco_a_combinar and preco_unitario is null)
+    or (not preco_a_combinar and preco_unitario is not null)
+  )
 );
 
 -- 6) Agendamento vinculado a pedido; ao cancelar, libera horario.
@@ -125,10 +151,47 @@ end
 $$;
 
 create index idx_catalogo_tipo_ativo on public.catalogo(tipo, ativo);
+create index idx_catalogo_servico_pai_ativo on public.catalogo(servico_pai_id, ativo, ordem, nome)
+  where tipo = 'servico' and servico_pai_id is not null;
 create index idx_pedidos_cliente on public.pedidos(cliente_id, criado_em desc);
 create index idx_pedidos_pagamento on public.pedidos(status_pagamento, pago_em desc);
 create index idx_pedido_itens_pedido on public.pedido_itens(pedido_id);
 create index idx_agendamentos_inicio on public.agendamentos(data_inicio desc);
+
+-- Impede subservicos ligados a produtos/servicos sem opcoes, e impede que um
+-- servico principal volte a ter preco proprio enquanto ainda possuir opcoes.
+create function private.validar_hierarquia_catalogo()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_parent_tipo text;
+  v_parent_modelo text;
+  v_parent_id uuid;
+begin
+  if new.servico_pai_id is not null then
+    select tipo, modelo_precificacao, servico_pai_id
+      into v_parent_tipo, v_parent_modelo, v_parent_id
+      from public.catalogo
+     where id = new.servico_pai_id
+     for update;
+    if not found or v_parent_tipo <> 'servico' or v_parent_modelo <> 'opcoes' or v_parent_id is not null then
+      raise exception 'O servico pai precisa ser um servico principal com opcoes';
+    end if;
+  end if;
+
+  if tg_op = 'UPDATE' and exists (
+    select 1 from public.catalogo filho where filho.servico_pai_id = new.id
+  ) and (new.tipo <> 'servico' or new.modelo_precificacao <> 'opcoes') then
+    raise exception 'Remova as opcoes antes de alterar o modelo de precificacao do servico';
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger trg_catalogo_hierarquia
+  before insert or update of tipo, servico_pai_id, modelo_precificacao on public.catalogo
+  for each row execute function private.validar_hierarquia_catalogo();
 
 -- Helpers para verificar admin sem recursao nas RLS.
 create function private.eh_admin()
@@ -317,7 +380,8 @@ begin
   if p_data is null then return; end if;
   select * into v_cfg from public.configuracoes where id = 1;
   select duracao_minutos into v_duracao from public.catalogo
-    where id = p_servico_id and tipo = 'servico' and ativo;
+    where id = p_servico_id and tipo = 'servico' and ativo
+      and modelo_precificacao <> 'opcoes';
   if v_duracao is null then return; end if;
   if p_data < (now() at time zone v_cfg.fuso_horario)::date or
      p_data > (now() at time zone v_cfg.fuso_horario)::date + 90 then
@@ -380,7 +444,8 @@ begin
 
   select * into v_cfg from public.configuracoes where id = 1;
   select * into v_serv from public.catalogo
-   where id = p_servico_id and ativo and tipo = 'servico';
+   where id = p_servico_id and ativo and tipo = 'servico'
+     and modelo_precificacao <> 'opcoes';
   if not found then raise exception 'Servico indisponivel'; end if;
   v_fim := p_inicio + make_interval(mins => v_serv.duracao_minutos);
   v_inicio_local := p_inicio at time zone v_cfg.fuso_horario;
@@ -412,14 +477,23 @@ begin
   v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
   insert into public.pedidos (
     cliente_id, nome_contato, telefone_contato, email_contato,
-    valor_total, canal_checkout, token_vinculacao_hash, token_expira_em
+    valor_total, valor_a_combinar, canal_checkout, token_vinculacao_hash, token_expira_em
   ) values (
     v_cliente_id, btrim(p_nome), v_telefone, nullif(lower(btrim(p_email)), ''),
-    v_serv.preco, p_canal, encode(sha256(convert_to(v_token, 'UTF8')), 'hex'), now() + interval '90 days'
+    case when v_serv.modelo_precificacao = 'a_combinar' then null else v_serv.preco end,
+    v_serv.modelo_precificacao = 'a_combinar', p_canal,
+    encode(sha256(convert_to(v_token, 'UTF8')), 'hex'), now() + interval '90 days'
   ) returning id into v_id;
 
-  insert into public.pedido_itens(pedido_id, item_id, nome_item, quantidade, preco_unitario)
-  values (v_id, v_serv.id, v_serv.nome, 1, v_serv.preco);
+  insert into public.pedido_itens(
+    pedido_id, item_id, nome_item, nome_servico_pai, quantidade, preco_unitario, preco_a_combinar
+  ) values (
+    v_id, v_serv.id, v_serv.nome,
+    (select pai.nome from public.catalogo pai where pai.id = v_serv.servico_pai_id),
+    1,
+    case when v_serv.modelo_precificacao = 'a_combinar' then null else v_serv.preco end,
+    v_serv.modelo_precificacao = 'a_combinar'
+  );
 
   insert into public.agendamentos(pedido_id, data_inicio, data_fim, veiculo, placa)
   values (v_id, p_inicio, v_fim, btrim(p_veiculo), nullif(upper(btrim(p_placa)), ''))
@@ -428,7 +502,8 @@ begin
   return jsonb_build_object(
     'pedido_id', v_id, 'agendamento_id', v_ag_id,
     'token_vinculacao', case when v_cliente_id is null then v_token else null end,
-    'valor_total', v_serv.preco, 'status', 'pendente',
+    'valor_total', case when v_serv.modelo_precificacao = 'a_combinar' then null else v_serv.preco end,
+    'valor_a_combinar', v_serv.modelo_precificacao = 'a_combinar', 'status', 'pendente',
     'whatsapp_ativo', v_cfg.whatsapp_ativo and nullif(v_cfg.whatsapp_numero, '') is not null,
     'whatsapp_numero', case when v_cfg.whatsapp_ativo then v_cfg.whatsapp_numero else null end
   );

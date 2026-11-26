@@ -178,7 +178,8 @@ export async function POST(request: Request) {
         id: booking.pedido_id,
         appointmentId: typeof booking.agendamento_id === "string" ? booking.agendamento_id : null,
         token: booking.token_vinculacao,
-        total: Number(booking.valor_total),
+        total: typeof booking.valor_total === "number" ? booking.valor_total : null,
+        priceToBeAgreed: booking.valor_a_combinar === true,
         status: typeof booking.status === "string" ? booking.status : "pendente",
       },
       whatsapp: {

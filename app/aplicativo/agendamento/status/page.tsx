@@ -15,7 +15,8 @@ type Appointment = {
   time: string;
   vehicle: string;
   plate: string;
-  amount: number;
+  amount: number | null;
+  priceToBeAgreed: boolean;
   status: AppointmentStatus;
 };
 type Credential = { id: string; token: string };
@@ -168,7 +169,7 @@ export default function BookingStatusPage() {
                   <div><span>Serviço</span><strong>{appointment.serviceName}</strong></div>
                   <div><span>Data e horário</span><strong>{formatDate(appointment.date)} · {appointment.time}</strong></div>
                   <div><span>Veículo</span><strong>{appointment.vehicle}{appointment.plate ? ` · ${appointment.plate}` : ""}</strong></div>
-                  <div><span>Valor</span><strong>{formatPrice(appointment.amount)}</strong></div>
+                  <div><span>Valor</span><strong>{appointment.priceToBeAgreed ? "Valor a combinar" : formatPrice(appointment.amount)}</strong></div>
                 </div>
               </>
             )}

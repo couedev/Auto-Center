@@ -8,9 +8,10 @@ export async function GET() {
     const [{ data: catalog, error: catalogError }, { data: settings, error: settingsError }] = await Promise.all([
       supabase
         .from("catalogo")
-        .select("id,nome,descricao,preco,duracao_minutos,imagem_url")
+        .select("id,nome,descricao,preco,duracao_minutos,imagem_url,servico_pai_id,modelo_precificacao,ordem")
         .eq("tipo", "servico")
         .eq("ativo", true)
+        .order("ordem", { ascending: true })
         .order("nome", { ascending: true }),
       supabase.rpc("configuracao_publica"),
     ]);
@@ -20,17 +21,37 @@ export async function GET() {
     }
 
     const config = settings && typeof settings === "object" ? settings as Record<string, unknown> : {};
-    const services = (catalog ?? []).map((item) => ({
-      id: item.id,
-      name: item.nome,
-      description: item.descricao ?? "",
-      price: Number(item.preco),
-      durationMinutes: Number(item.duracao_minutos),
-      imageUrl: item.imagem_url,
-    })).filter((item) =>
-      typeof item.id === "string" && typeof item.name === "string" &&
-      Number.isFinite(item.price) && Number.isFinite(item.durationMinutes),
-    );
+    const serviceRows = catalog ?? [];
+    const optionRows = serviceRows.filter((item) => item.servico_pai_id !== null);
+    const services = serviceRows
+      .filter((item) => item.servico_pai_id === null)
+      .map((item) => ({
+        id: item.id,
+        name: item.nome,
+        description: item.descricao ?? "",
+        pricingMode: item.modelo_precificacao,
+        price: item.preco === null ? null : Number(item.preco),
+        durationMinutes: item.duracao_minutos === null ? null : Number(item.duracao_minutos),
+        imageUrl: item.imagem_url,
+        options: optionRows
+          .filter((option) => option.servico_pai_id === item.id)
+          .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, "pt-BR"))
+          .map((option) => ({
+            id: option.id,
+            name: option.nome,
+            description: option.descricao ?? "",
+            pricingMode: option.modelo_precificacao,
+            price: option.preco === null ? null : Number(option.preco),
+            durationMinutes: Number(option.duracao_minutos),
+            imageUrl: option.imagem_url,
+            active: option.ativo,
+            order: option.ordem,
+          })),
+      }))
+      .filter((item) =>
+        typeof item.id === "string" && typeof item.name === "string" &&
+        (item.pricingMode !== "opcoes" || item.options.length > 0),
+      );
 
     return apiJson({
       services,

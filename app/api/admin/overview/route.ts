@@ -3,15 +3,15 @@ import { apiJson, getAdminContext } from "@/lib/supabase/admin";
 
 type OrderRow = {
   id: string;
-  valor_total: number | string;
+  valor_total: number | string | null;
   pago_em: string | null;
   agendamentos: { id: string } | { id: string }[] | null;
 };
 type ApprovedServiceRow = {
   data_inicio: string;
-  pedidos: { id: string; valor_total: number | string } | { id: string; valor_total: number | string }[] | null;
+  pedidos: { id: string; valor_total: number | string | null } | { id: string; valor_total: number | string | null }[] | null;
 };
-type AppointmentRow = { id: string; data_inicio: string; veiculo: string; placa: string | null; status: string; pedidos: { nome_contato: string; status: string; pedido_itens: { nome_item: string }[] } | null };
+type AppointmentRow = { id: string; data_inicio: string; veiculo: string; placa: string | null; status: string; pedidos: { nome_contato: string; status: string; pedido_itens: { nome_item: string; nome_servico_pai: string | null }[] } | null };
 
 const validPeriods: DashboardPeriod[] = ["Hoje", "Semana", "Mês"];
 
@@ -119,20 +119,20 @@ export async function GET(request: Request) {
       appointmentCounts(range.previousStart, range.previousEnd, "concluido"),
       context.supabase
         .from("agendamentos")
-        .select("id,data_inicio,veiculo,placa,status,pedidos!inner(nome_contato,status,pedido_itens(nome_item))")
+        .select("id,data_inicio,veiculo,placa,status,pedidos!inner(nome_contato,status,pedido_itens(nome_item,nome_servico_pai))")
         .eq("status", "pendente")
         .in("pedidos.status", ["pendente", "confirmado"])
         .order("criado_em", { ascending: false })
         .limit(100),
       context.supabase
         .from("agendamentos")
-        .select("id,data_inicio,veiculo,placa,status,pedidos!inner(nome_contato,status,pedido_itens(nome_item))")
+        .select("id,data_inicio,veiculo,placa,status,pedidos!inner(nome_contato,status,pedido_itens(nome_item,nome_servico_pai))")
         .eq("status", "em_andamento")
         .order("data_inicio", { ascending: true })
         .limit(100),
       context.supabase
         .from("agendamentos")
-        .select("id,data_inicio,veiculo,placa,status,pedidos!inner(nome_contato,status,pedido_itens(nome_item))")
+        .select("id,data_inicio,veiculo,placa,status,pedidos!inner(nome_contato,status,pedido_itens(nome_item,nome_servico_pai))")
         .gte("data_inicio", range.start.toISOString())
         .lt("data_inicio", range.end.toISOString())
         .neq("status", "cancelado")
@@ -186,7 +186,9 @@ export async function GET(request: Request) {
 
     const appointments = [...agendaRows.values()].sort((a, b) => Date.parse(a.data_inicio) - Date.parse(b.data_inicio)).map((appointment) => {
       const order = getRelation(appointment.pedidos);
-      const items = order?.pedido_itens?.map((item) => item.nome_item) ?? [];
+      const items = order?.pedido_itens?.map((item) => item.nome_servico_pai
+        ? `${item.nome_servico_pai} — ${item.nome_item}`
+        : item.nome_item) ?? [];
       const service = items.join(", ") || "Serviço";
       const status = appointment.status === "concluido"
         ? "done"

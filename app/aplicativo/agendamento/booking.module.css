@@ -59,8 +59,20 @@
 .summary span { min-width: 0; display: grid; gap: 4px; color: #454c43; font-size: 11px; }
 .summary strong { overflow: hidden; color: #151b14; font-size: 12px; font-weight: 720; text-overflow: ellipsis; white-space: nowrap; }
 .bookingForm { margin-top: 22px; padding-top: 16px; display: grid; gap: 12px; border-top: 1px solid #e3e6e2; }
-.bookingForm > label { display: grid; gap: 6px; color: #293329; font-size: 12px; font-weight: 700; }
-.bookingForm > label > span { display: inline; color: #697166; font-weight: 500; }
+.customerData { overflow: hidden; border: 1px solid #dce4d7; border-radius: 12px; background: #fff; }
+.customerDataHeading { min-height: 53px; padding: 9px 12px; display: flex; align-items: center; color: #293329; font-size: 12px; font-weight: 750; }
+.customerDataToggle { width: 100%; min-height: 53px; padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; color: #293329; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.customerDataText { min-width: 0; display: grid; gap: 3px; }
+.customerDataTitle { font-size: 12px; font-weight: 750; }
+.customerDataSummary { overflow: hidden; color: #657060; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.customerDataAction { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; color: #438d00; font-size: 11px; font-weight: 750; }
+.customerDataAction svg { width: 16px; height: 16px; transition: transform .18s ease; }
+.customerDataChevronOpen { transform: rotate(180deg); }
+.customerFields, .vehicleFields { display: grid; gap: 12px; }
+.customerFields { padding: 0 12px 12px; }
+.customerFields[hidden] { display: none; }
+.customerFields > label, .vehicleFields > label { display: grid; gap: 6px; color: #293329; font-size: 12px; font-weight: 700; }
+.customerFields > label > span, .vehicleFields > label > span { display: inline; color: #697166; font-weight: 500; }
 .bookingForm input { width: 100%; min-height: 43px; padding: 0 11px; border: 1px solid #d5ddd3; border-radius: 10px; outline: 0; color: #121812; background: #fff; font: inherit; font-size: 16px; font-weight: 400; }
 .bookingForm input:focus { border-color: #82d600; box-shadow: 0 0 0 3px rgba(139, 234, 0, .12); }
 .honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

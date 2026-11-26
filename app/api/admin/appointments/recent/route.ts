@@ -8,8 +8,9 @@ type AppointmentRow = {
   placa: string | null;
   pedidos: {
     nome_contato: string;
-    valor_total: number | string;
-    pedido_itens: { nome_item: string }[];
+    valor_total: number | string | null;
+    valor_a_combinar: boolean;
+    pedido_itens: { nome_item: string; nome_servico_pai: string | null }[];
   } | null;
 };
 
@@ -19,7 +20,9 @@ function getOrder(value: AppointmentRow["pedidos"] | AppointmentRow["pedidos"][]
 
 function toAppointment(appointment: AppointmentRow, timeZone: string) {
   const order = getOrder(appointment.pedidos);
-  const service = order?.pedido_itens?.map((item) => item.nome_item).join(", ") || "Serviço";
+  const service = order?.pedido_itens?.map((item) => item.nome_servico_pai
+    ? `${item.nome_servico_pai} — ${item.nome_item}`
+    : item.nome_item).join(", ") || "Serviço";
   const time = new Intl.DateTimeFormat("pt-BR", {
     timeZone,
     day: "2-digit",
@@ -36,7 +39,8 @@ function toAppointment(appointment: AppointmentRow, timeZone: string) {
     customer: order?.nome_contato || "Cliente",
     vehicle: appointment.placa ? `${appointment.veiculo} · ${appointment.placa}` : appointment.veiculo,
     service,
-    amount: Number(order?.valor_total || 0),
+    amount: order?.valor_a_combinar ? null : Number(order?.valor_total || 0),
+    priceToBeAgreed: order?.valor_a_combinar === true,
   };
 }
 
@@ -65,7 +69,7 @@ export async function GET(request: Request) {
     if (settingsError) return apiJson({ message: "Não foi possível consultar os novos agendamentos." }, 503);
     const timeZone = settings?.fuso_horario || "America/Santarem";
 
-    const select = "id,criado_em,data_inicio,veiculo,placa,pedidos!inner(nome_contato,valor_total,pedido_itens(nome_item))";
+    const select = "id,criado_em,data_inicio,veiculo,placa,pedidos!inner(nome_contato,valor_total,valor_a_combinar,pedido_itens(nome_item,nome_servico_pai))";
     if (id) {
       const { data, error } = await context.supabase
         .from("agendamentos")

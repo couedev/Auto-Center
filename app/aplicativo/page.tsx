@@ -3,9 +3,11 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronRight, Clock3, X } from "lucide-react";
 import MobileTabBar from "./mobile-tab-bar";
-import { formatPrice, mapCatalogService } from "./services";
-import type { Service } from "./services";
+import { formatPrice, formatServicePrice, mapCatalogService } from "./services";
+import type { Service, ServiceOption } from "./services";
 import styles from "./home.module.css";
 import skeleton from "./skeleton.module.css";
 
@@ -15,6 +17,7 @@ export default function ApplicationHomePage() {
   const [companyName, setCompanyName] = useState("Auto CT");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [serviceForOptions, setServiceForOptions] = useState<Service | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,8 +43,21 @@ export default function ApplicationHomePage() {
   }, []);
 
   function chooseService(service: Service) {
-    try { window.sessionStorage.setItem("auto-ct-selected-service", service.id); } catch {}
+    if (service.pricingMode === "opcoes") {
+      setServiceForOptions(service);
+      return;
+    }
+    startBooking(service.id);
+  }
+
+  function startBooking(serviceId: string) {
+    try { window.sessionStorage.setItem("auto-ct-selected-service", serviceId); } catch {}
     router.push("/aplicativo/agendamento");
+  }
+
+  function chooseOption(option: ServiceOption) {
+    setServiceForOptions(null);
+    startBooking(option.id);
   }
 
   return (
@@ -104,10 +120,10 @@ export default function ApplicationHomePage() {
                     </div>
                     <div className={styles.serviceInfo}>
                       <h3>{service.name}</h3>
-                      <strong>{formatPrice(service.price)}</strong>
+                      <strong className={service.pricingMode === "opcoes" ? styles.longPriceLabel : ""}>{formatServicePrice(service)}</strong>
                     </div>
-                    <button type="button" className={styles.bookButton} aria-label={`Agendar ${service.name}`} onClick={() => chooseService(service)}>
-                      Agendar
+                    <button type="button" className={styles.bookButton} aria-label={service.pricingMode === "opcoes" ? `Escolher opção de ${service.name}` : `Agendar ${service.name}`} onClick={() => chooseService(service)}>
+                      {service.pricingMode === "opcoes" ? "Escolher" : "Agendar"}
                     </button>
                   </article>
                 ))}
@@ -120,6 +136,28 @@ export default function ApplicationHomePage() {
 
         <MobileTabBar active="home" />
       </main>
+      {serviceForOptions && typeof document !== "undefined" && createPortal(
+        <div className={styles.optionModalOverlay} onMouseDown={(event) => { if (event.target === event.currentTarget) setServiceForOptions(null); }}>
+          <section className={styles.optionModal} role="dialog" aria-modal="true" aria-labelledby="service-option-title">
+            <header className={styles.optionModalHeader}>
+              <div><span>ESCOLHA DO SERVIÇO</span><h2 id="service-option-title">{serviceForOptions.name}</h2><p>Selecione uma opção para continuar ao agendamento.</p></div>
+              <button type="button" aria-label="Fechar" onClick={() => setServiceForOptions(null)}><X aria-hidden="true" /></button>
+            </header>
+            <div className={styles.optionChoices}>
+              {serviceForOptions.options.filter((option) => option.active).map((option) => (
+                <button className={styles.optionChoice} key={option.id} type="button" onClick={() => chooseOption(option)}>
+                  <span className={styles.optionChoiceInfo}>
+                    <strong>{option.name}</strong>
+                    <small><Clock3 aria-hidden="true" />{option.durationMinutes} min{option.description ? ` · ${option.description}` : ""}</small>
+                  </span>
+                  <span className={styles.optionChoicePrice}>{formatPrice(option.price)}<ChevronRight aria-hidden="true" /></span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
