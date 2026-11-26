@@ -8,7 +8,7 @@ export async function GET() {
     const [{ data: catalog, error: catalogError }, { data: settings, error: settingsError }] = await Promise.all([
       supabase
         .from("catalogo")
-        .select("id,nome,descricao,preco,duracao_minutos,imagem_url,servico_pai_id,modelo_precificacao,ordem")
+        .select("id,nome,descricao,preco,duracao_minutos,imagem_url,servico_pai_id,modelo_precificacao,ordem,ativo")
         .eq("tipo", "servico")
         .eq("ativo", true)
         .order("ordem", { ascending: true })
