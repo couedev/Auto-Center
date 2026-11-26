@@ -315,11 +315,11 @@ export default function ServicesPage() {
               <div className={styles.modeToggles}>
                 <label className={styles.modeToggle}>
                   <span><strong>Valor a combinar</strong><small>O preço será informado pela unidade.</small></span>
-                  <span className={styles.switchControl}><input type="checkbox" checked={draft.pricingMode === "a_combinar"} disabled={pricingModeLocked} onChange={(event) => selectPricingMode(event.target.checked ? "a_combinar" : "fixo")} /><i aria-hidden="true" /></span>
+                  <input className={styles.switchInput} type="checkbox" checked={draft.pricingMode === "a_combinar"} disabled={pricingModeLocked} onChange={(event) => selectPricingMode(event.target.checked ? "a_combinar" : "fixo")} />
                 </label>
                 <label className={styles.modeToggle}>
                   <span><strong>Este serviço tem opções</strong><small>Ex.: lavagem simples e lavagem completa.</small></span>
-                  <span className={styles.switchControl}><input type="checkbox" checked={draft.pricingMode === "opcoes"} disabled={pricingModeLocked} onChange={(event) => selectPricingMode(event.target.checked ? "opcoes" : "fixo")} /><i aria-hidden="true" /></span>
+                  <input className={styles.switchInput} type="checkbox" checked={draft.pricingMode === "opcoes"} disabled={pricingModeLocked} onChange={(event) => selectPricingMode(event.target.checked ? "opcoes" : "fixo")} />
                 </label>
               </div>
               {pricingModeLocked && <p className={styles.formHint}>Este serviço continua como um grupo de opções. Você pode editar ou desativar cada opção; para outro modelo, cadastre um novo serviço.</p>}
